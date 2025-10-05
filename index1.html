@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aide à la décision urbaine & sanitaire — Prototype (avec Login & Notifications)</title>
+
+  <!-- Leaflet -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+
+  <style>
+    /* ===== Thème CLAIR ===== */
+    :root{
+      --bg: #f6fbff;
+      --card: #ffffff;
+      --muted: #475569;
+      --text: #0f172a;
+      --accent: #0ea5e9;
+      --accent-2: #22c55e;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+      --primary:#1e88e5;
+    }
+
+    *{ box-sizing: border-box; font-family:'Poppins', ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu }
+    html, body { height: 100%; }
+
+    body{
+      margin:0;
+      background: radial-gradient(1400px 700px at 70% -20%, #e6f3ff 0%, var(--bg) 60%);
+      color: var(--text);
+    }
+
+    header{
+      position: sticky; top:0; z-index: 1000;
+      display:flex; align-items:center; justify-content:space-between;
+      padding: 12px 16px; backdrop-filter: blur(6px);
+      background: rgba(255,255,255,.85);
+      border-bottom: 1px solid rgba(15,23,42,.1);
+    }
+    .brand{ display:flex; align-items:center; gap:10px; font-weight:700; }
+    .brand .dot{ width:10px; height:10px; border-radius:999px; background:linear-gradient(45deg, var(--accent), var(--accent-2)); box-shadow:0 0 12px rgba(59,130,246,.4); }
+
+    nav{ display:flex; gap:8px; align-items:center; }
+    nav button{
+      background:#fff; color:var(--text); border:1px solid rgba(15,23,42,.12);
+      padding:8px 12px; border-radius:12px; cursor:pointer; transition:.2s;
+    }
+    nav button.active, nav button:hover, nav button:focus-visible{
+      background:#e6f3ff; border-color: rgba(14,165,233,.45); outline:none;
+    }
+
+    .account{ display:flex; align-items:center; gap:10px; }
+    .avatar{ width:28px; height:28px; border-radius:999px; background:linear-gradient(45deg,#60a5fa,#34d399); box-shadow:0 0 0 2px #fff inset; }
+    .badge-dot{ width:10px; height:10px; border-radius:999px; background:#ef4444; display:inline-block; margin-left:6px; }
+
+    .container{ max-width: 1100px; margin:24px auto; padding:0 16px; }
+    .grid{ display:grid; gap:16px; }
+    .grid-2{ grid-template-columns: 1fr; }
+    @media(min-width:960px){ .grid-2{ grid-template-columns: 1.2fr .8fr; } }
+
+    .card{ background:#fff; border:1px solid rgba(15,23,42,.08); border-radius:16px; box-shadow:0 8px 30px rgba(15,23,42,.06); }
+    .card .hd{ padding:14px 16px; border-bottom:1px dashed rgba(148,163,184,.18); font-weight:700; letter-spacing:.2px; }
+    .card .bd{ padding:16px; }
+    .muted{ color: var(--muted); }
+
+    /* Home */
+    .home-hero{ display:grid; gap:12px; place-items:center; text-align:center; padding:38px 10px; }
+    .home-cta{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+    .pill{ background:linear-gradient(180deg, rgba(14,165,233,.12), rgba(14,165,233,.05)); border:1px solid rgba(14,165,233,.35); color:#0369a1; padding:8px 12px; border-radius:999px; font-weight:600; font-size:14px; }
+    .btn{ appearance:none; border:none; cursor:pointer; border-radius:14px; padding:12px 14px; font-weight:700; letter-spacing:.2px; background:linear-gradient(180deg, rgba(14,165,233,.2), rgba(14,165,233,.1)); color:#0f172a; border:1px solid rgba(14,165,233,.45); }
+    .btn.secondary{ background:linear-gradient(180deg,#ffffff,#f8fafc); color:var(--text); border-color:rgba(15,23,42,.12); }
+
+    /* Map */
+    #map{ width:100%; height:72vh; border-radius:16px; overflow:hidden; border:1px solid rgba(15,23,42,.08); }
+    .legend{ background:#fff; color:var(--text); padding:8px 10px; border-radius:10px; border:1px solid rgba(15,23,42,.12); line-height:1.1; }
+    .badge{ display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:700; }
+    .b-warn{ background:rgba(245,158,11,.15); color:#b45309; border:1px solid rgba(245,158,11,.35); }
+    .b-good{ background:rgba(34,197,94,.15); color:#065f46; border:1px solid rgba(34,197,94,.35); }
+    .b-poor{ background:rgba(239,68,68,.15); color:#7f1d1d; border:1px solid rgba(239,68,68,.35); }
+
+    .small{ font-size:12px; color:var(--muted); }
+    .hidden{ display:none; }
+
+    /* Hero animé */
+    .anim-hero{ width:min(920px,96vw); height:360px; position:relative; margin:8px auto 4px; border-radius:20px; overflow:hidden; background:#bfe6ff; box-shadow:0 10px 40px rgba(2,132,199,.15), inset 0 -20px 60px rgba(2,132,199,.08); }
+    .anim-hero canvas{ width:100%; height:100%; display:block; }
+
+    /* VUE URBANISME */
+    #view-urban{ position:relative; border-radius:16px; overflow:hidden; }
+    #view-urban::before{ content:""; position:absolute; inset:-20px; background:
+      radial-gradient(800px 400px at 80% -10%, rgba(59,130,246,.25), rgba(59,130,246,0) 60%),
+      linear-gradient(180deg, #e0f2ff 0%, #cdeafe 30%, #b6e0fe 60%, #93c5fd 100%);
+      filter:blur(8px) saturate(1.03); transform:scale(1.03); z-index:0; }
+    #view-urban > .card{ position:relative; z-index:1; background:rgba(255,255,255,.88); backdrop-filter:blur(6px); border-color:rgba(15,23,42,.10); }
+
+    .choices{ display:grid; gap:10px; }
+    .opt{ display:flex; align-items:center; gap:10px; padding:10px; border:1px dashed rgba(148,163,184,.3); border-radius:12px; cursor:pointer; }
+    .opt input{ transform: scale(1.1); }
+
+    /* ===== MODAL LOGIN (inspiré de ta maquette) ===== */
+    .modal-backdrop{ position:fixed; inset:0; background:linear-gradient(180deg, rgba(6,21,39,0.55), rgba(6,21,39,0.55)); display:none; align-items:center; justify-content:center; z-index:2000; }
+    .modal-backdrop.active{ display:flex; }
+    .modal{ width:min(1100px,92vw); display:grid; grid-template-columns:1fr 420px; gap:30px; padding:30px; }
+    .modal-hero{ color:white; padding:40px; }
+    .modal-hero h2{ margin:0 0 10px 0; font-size:36px; line-height:1.05; font-weight:600; text-transform:uppercase; }
+    .modal-hero p{ margin:0; opacity:.9; max-width:520px; font-size:16px; }
+    .login-card{ background:linear-gradient(180deg, rgba(255,255,255,0.88), rgba(255,255,255,0.82)); border-radius:14px; padding:24px; box-shadow:0 10px 30px rgba(2,6,23,0.45); color:#223; }
+    .login-card h3{ margin:0 0 10px; font-size:20px; }
+    .login-card small{ display:block; color:#4b5563; margin-bottom:14px; }
+    .form-group{ margin-bottom:12px; }
+    input[type="text"],input[type="password"],input[type="email"]{ width:100%; padding:12px 14px; border-radius:8px; border:1px solid rgba(34,51,68,0.12); font-size:14px; outline:none; background:rgba(255,255,255,0.95); }
+    .btn.primary{ background:var(--primary); color:white; width:100%; margin-top:6px; }
+
+    .modal-bg-img{ position:fixed; inset:0; z-index:-1; background:url('login.jpeg') center/cover no-repeat; }
+
+    /* Notifications (cloche + panel) */
+    .notif{ position:relative; }
+    .notif .bell{ background:#fff; border:1px solid rgba(15,23,42,.12); padding:8px 10px; border-radius:12px; cursor:pointer; }
+    .notif .count{ position:absolute; top:-6px; right:-6px; background:#ef4444; color:#fff; font-weight:700; font-size:11px; border-radius:999px; padding:2px 6px; }
+    .notif-panel{ position:absolute; right:0; top:42px; width:360px; background:#fff; border:1px solid rgba(15,23,42,.12); border-radius:14px; box-shadow:0 10px 30px rgba(2,6,23,.2); display:none; max-height:60vh; overflow:auto; }
+    .notif-item{ padding:10px 12px; border-bottom:1px dashed rgba(148,163,184,.25); font-size:13px; }
+    .notif-item:last-child{ border-bottom:none; }
+    .notif-panel.active{ display:block; }
+    .toast{ position:fixed; right:16px; bottom:16px; background:#111827; color:#fff; padding:12px 14px; border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,.25); display:none; z-index:2500; }
+    .toast.show{ display:block; animation: fadein .2s ease-out; }
+    @keyframes fadein{ from{ opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);} }
+  </style>
+</head>
+<body>
+  <!-- BACKGROUND pour le modal (image fournie) -->
+  <div class="modal-bg-img" aria-hidden="true"></div>
+
+  <header>
+    <div class="brand">
+      <span class="dot" aria-hidden="true"></span> <span aria-label="Décision Urbaine et Santé">Décision Urbaine & Santé</span>
+    </div>
+    <nav>
+      <button id="nav-home" class="active" aria-label="Accueil">Accueil</button>
+      <button id="nav-urban" aria-label="Profil Urbanisme">Profil Urbanisme</button>
+      <button id="nav-health" aria-label="Profil Sanitaire">Profil Sanitaire</button>
+      <button id="nav-map" aria-label="Carte">Carte</button>
+      <div class="notif hidden" id="notifWrap">
+        <button class="bell" id="notifBtn">🔔</button>
+        <span class="count hidden" id="notifCount">0</span>
+        <div class="notif-panel" id="notifPanel"></div>
+      </div>
+      <div class="account" id="accountArea">
+        <div class="avatar" aria-hidden="true"></div>
+        <button id="btnLogin" class="btn secondary">Se connecter</button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- HOME -->
+    <section id="view-home" class="grid hidden">
+      <div class="card">
+        <div class="bd home-hero">
+          <span class="pill">Prototype — datasets fictifs</span>
+          <h1>Application d’aide à la décision urbaine et sanitaire</h1>
+          <div class="anim-hero" aria-hidden="true">
+            <canvas id="city-canvas"></canvas>
+          </div>
+          <p class="muted">Choisissez un profil pour démarrer. Un <strong>login</strong> s’affiche en popup lorsque vous accédez à un profil.</p>
+          <div class="home-cta">
+            <button class="btn" data-goto="urban">Commencer — Urbanisme</button>
+            <button class="btn secondary" data-goto="health">Explorer — Sanitaire</button>
+            <button class="btn secondary" data-goto="map">Voir la Carte</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- URBAN CHATBOT -->
+    <section id="view-urban" class="grid-2 grid hidden">
+      <div class="card">
+        <div class="hd">🤖 Chat (par choix)</div>
+        <div class="bd">
+          <form id="form-urban" class="choices">
+            <div>
+              <div class="muted small">1) Quel projet voulez-vous créer ?</div>
+              <label class="opt"><input type="radio" name="project" value="hospital" required /> Hôpital</label>
+              <label class="opt"><input type="radio" name="project" value="school" /> École</label>
+              <label class="opt"><input type="radio" name="project" value="park" /> Parc</label>
+              <div class="small muted" style="margin-top:6px">Autres projets</div>
+              <label class="opt"><input type="radio" name="project" value="clinique" /> Clinique</label>
+              <label class="opt"><input type="radio" name="project" value="vaccination" /> Centre de vaccination</label>
+              <label class="opt"><input type="radio" name="project" value="dialyse" /> Centre de dialyse</label>
+              <label class="opt"><input type="radio" name="project" value="universite" /> Université</label>
+              <label class="opt"><input type="radio" name="project" value="creche" /> Crèche</label>
+              <label class="opt"><input type="radio" name="project" value="bibliotheque" /> Bibliothèque</label>
+              <label class="opt"><input type="radio" name="project" value="sport" /> Centre sportif</label>
+              <label class="opt"><input type="radio" name="project" value="jardin" /> Jardin public</label>
+              <label class="opt"><input type="radio" name="project" value="aire-jeux" /> Aire de jeux</label>
+            </div>
+            <div>
+              <div class="muted small">2) Région : choisir sur la carte ou recommandation ?</div>
+              <label class="opt"><input type="radio" name="mode" value="map" required /> Choisir sur la carte</label>
+              <label class="opt"><input type="radio" name="mode" value="auto" /> Recommandation automatique</label>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <button type="submit" class="btn">Continuer</button>
+              <span class="small">Scores en % calculés à partir des attributs de zones (fictifs).</span>
+            </div>
+          </form>
+          <div id="urban-result" class="hidden" style="margin-top:12px"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="hd">ℹ️ Barème (simplifié)</div>
+        <div class="bd small">
+          <p><strong>Hôpital / Clinique</strong> : + densité population, + incidence maladies, + éloignement des hôpitaux, − nb hôpitaux, + accessibilité, − risques climatiques.</p>
+          <p><strong>École / Université / Crèche / Bibliothèque</strong> : + densité pop., − couverture scolaire existante, + accessibilité, − risques climatiques.</p>
+          <p><strong>Parc / Jardin / Aire de jeux / Centre sportif</strong> : + densité pop., − espaces verts existants, + pollution, + accessibilité.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- HEALTH -->
+    <section id="view-health" class="grid hidden">
+      <div class="card">
+        <div class="hd">🏥 Profil Sanitaire</div>
+        <div class="bd">
+          <p class="muted">Cliquez sur une zone pour voir les <strong>pré-alertes (semaine prochaine)</strong> cardio/pneumo/urgences. Les médecins connectés reçoivent des <strong>notifications</strong> dans le site.</p>
+          <button class="btn" data-goto="map">Ouvrir la carte</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- MAP -->
+    <section id="view-map" class="grid hidden">
+      <div class="card">
+        <div class="hd">🗺️ Carte interactive</div>
+        <div class="bd">
+          <div id="map"></div>
+          <div class="small" style="margin-top:8px;">Fond OSM — Remplacez <code>DATA_*</code> par vos GeoJSON/JSON réels.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL LOGIN (affiché à l’ouverture d’un profil) -->
+  <div class="modal-backdrop" id="loginModal" role="dialog" aria-modal="true" aria-label="Connexion">
+    <div class="modal">
+      <div class="modal-hero">
+        <h2>Connectez-vous</h2>
+        <p>Accédez à votre profil Urbanisme ou Sanitaire. L’interface reprend le design que tu as partagé (fond photo + carte en verre).</p>
+      </div>
+      <div class="login-card">
+        <h3 id="loginTitle">Connexion</h3>
+        <small id="loginSubtitle">Entrez vos identifiants pour accéder au tableau de bord</small>
+        <div class="form-group">
+          <label style="font-size:12px;color:#6b7280">Profil</label>
+          <div style="display:flex; gap:8px; margin-top:6px;">
+            <label class="opt" style="padding:6px 10px;">
+              <input type="radio" name="role" value="urbaniste" checked /> Urbanisme
+            </label>
+            <label class="opt" style="padding:6px 10px;">
+              <input type="radio" name="role" value="medecin" /> Sanitaire (Médecin)
+            </label>
+          </div>
+        </div>
+        <div class="form-group"><input type="text" id="loginUser" placeholder="Email" autocomplete="username" /></div>
+        <div class="form-group"><input type="password" id="loginPass" placeholder="Mot de passe" autocomplete="current-password" /></div>
+        <button class="btn primary" id="doLogin">Connexion</button>
+        <div class="small" style="margin-top:8px;">Démo: utilisez n’importe quel email. Le mot de passe peut être libre (auth locale simulée).</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div class="toast" id="toast"></div>
+
+  <!-- Leaflet -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+  <script>
+    /* -------- Router simple -------- */
+    const views = {
+      home:  document.getElementById('view-home'),
+      urban: document.getElementById('view-urban'),
+      health:document.getElementById('view-health'),
+      map:   document.getElementById('view-map')
+    };
+    const navButtons = {
+      'nav-home':  document.getElementById('nav-home'),
+      'nav-urban': document.getElementById('nav-urban'),
+      'nav-health':document.getElementById('nav-health'),
+      'nav-map':   document.getElementById('nav-map')
+    };
+
+    function goto(view) {
+      Object.values(views).forEach(v => v.classList.add('hidden'));
+      Object.values(navButtons).forEach(b => b.classList.remove('active'));
+      views[view].classList.remove('hidden');
+      navButtons['nav-' + view]?.classList?.add?.('active');
+      if (view === 'map') { setTimeout(() => map.invalidateSize(), 150); }
+    }
+
+    document.addEventListener('click', (e) => {
+      const to = e.target.closest('[data-goto]')?.dataset?.goto;
+      if (to) { goto(to); }
+    });
+
+    /* -------- Auth (locale) -------- */
+    const loginModal = document.getElementById('loginModal');
+    const btnLogin   = document.getElementById('btnLogin');
+    const doLoginBtn = document.getElementById('doLogin');
+    const loginUser  = document.getElementById('loginUser');
+    const loginPass  = document.getElementById('loginPass');
+    const notifWrap  = document.getElementById('notifWrap');
+    const notifBtn   = document.getElementById('notifBtn');
+    const notifPanel = document.getElementById('notifPanel');
+    const notifCount = document.getElementById('notifCount');
+
+    function openLogin(prefRole){
+      loginModal.classList.add('active');
+      document.body.style.overflow='hidden';
+      if (prefRole) {
+        document.querySelectorAll('input[name="role"]').forEach(r=>{ r.checked = (r.value===prefRole); });
+      }
+    }
+    function closeLogin(){ loginModal.classList.remove('active'); document.body.style.overflow=''; }
+
+    btnLogin.onclick = () => openLogin();
+    loginModal.addEventListener('click', (e)=>{ if (e.target === loginModal) closeLogin(); });
+
+    function setSession(user){
+      localStorage.setItem('session', JSON.stringify(user));
+      renderAccount();
+    }
+    function getSession(){
+      try{ return JSON.parse(localStorage.getItem('session')||'null'); }catch{ return null; }
+    }
+    function clearSession(){ localStorage.removeItem('session'); renderAccount(); }
+
+    function renderAccount(){
+      const a = document.getElementById('accountArea');
+      const sess = getSession();
+      if (sess){
+        a.innerHTML = `<div class="avatar" aria-hidden="true"></div>
+          <div class="small">${sess.email} — <strong>${sess.role==='medecin'?'Sanitaire':'Urbanisme'}</strong></div>
+          <button class="btn secondary" id="btnLogout">Se déconnecter</button>`;
+        document.getElementById('btnLogout').onclick = () => { clearSession(); toast('Déconnecté.'); };
+        // notifications visibles seulement pour médecin
+        notifWrap.classList.toggle('hidden', sess.role!=='medecin');
+      } else {
+        a.innerHTML = `<div class="avatar" aria-hidden="true"></div>
+          <button id="btnLogin" class="btn secondary">Se connecter</button>`;
+        document.getElementById('btnLogin').onclick = () => openLogin();
+        notifWrap.classList.add('hidden');
+      }
+    }
+
+    doLoginBtn.onclick = () => {
+      const role = document.querySelector('input[name="role"]:checked')?.value || 'urbaniste';
+      const email = (loginUser.value||'').trim();
+      const pass  = (loginPass.value||'').trim();
+      if (!email || !pass){ toast('Veuillez entrer email et mot de passe'); return; }
+      setSession({ email, role });
+      closeLogin();
+      toast('Connexion réussie');
+      // si on a ouvert depuis un clic sur profil, redirige
+      if (role==='medecin') goto('health'); else goto('urban');
+    };
+
+    // Intercepter les clics de navigation vers profils pour afficher login si non connecté
+    function requireRole(view){
+      const s = getSession();
+      if (view==='urban'){ if (!s || s.role!=='urbaniste') { openLogin('urbaniste'); return false; } }
+      if (view==='health'){ if (!s || s.role!=='medecin')   { openLogin('medecin');   return false; } }
+      return true;
+    }
+
+    navButtons['nav-home'].onclick   = () => goto('home');
+    navButtons['nav-urban'].onclick  = () => { if(requireRole('urban'))  goto('urban'); };
+    navButtons['nav-health'].onclick = () => { if(requireRole('health')) goto('health'); };
+    navButtons['nav-map'].onclick    = () => goto('map');
+
+    goto('home');
+    renderAccount();
+
+    /* -------- Données fictives -------- */
+    const DATA_ZONES = {"type":"FeatureCollection","features":[
+      {"type":"Feature","properties":{"id":"Z1","name":"Nord","population_density":7800,"hospital_count":1,"hospital_proximity_km":3.2,"disease_incidence":0.28,"school_coverage":0.65,"green_space_per_capita":7,"pollution_index":55,"access_index":0.75,"humidity":60,"temperature_c":29,"risk_heatwave":0.4,"risk_air_pollution":0.35,"climate_alert":false},"geometry":{"type":"Polygon","coordinates":[[[-9.75,31.55],[-9.70,31.55],[-9.70,31.60],[-9.75,31.60],[-9.75,31.55]]]}}
+      ,{"type":"Feature","properties":{"id":"Z2","name":"Sud","population_density":6500,"hospital_count":0,"hospital_proximity_km":5.5,"disease_incidence":0.30,"school_coverage":0.50,"green_space_per_capita":5,"pollution_index":65,"access_index":0.6,"humidity":55,"temperature_c":32,"risk_heatwave":0.8,"risk_air_pollution":0.6,"climate_alert":true},"geometry":{"type":"Polygon","coordinates":[[[-9.75,31.50],[-9.70,31.50],[-9.70,31.55],[-9.75,31.55],[-9.75,31.50]]]}}
+      ,{"type":"Feature","properties":{"id":"Z3","name":"Est","population_density":8200,"hospital_count":2,"hospital_proximity_km":1.8,"disease_incidence":0.26,"school_coverage":0.70,"green_space_per_capita":8,"pollution_index":50,"access_index":0.8,"humidity":58,"temperature_c":28,"risk_heatwave":0.3,"risk_air_pollution":0.3,"climate_alert":false},"geometry":{"type":"Polygon","coordinates":[[[-9.70,31.55],[-9.65,31.55],[-9.65,31.60],[-9.70,31.60],[-9.70,31.55]]]}}
+      ,{"type":"Feature","properties":{"id":"Z4","name":"Ouest","population_density":5000,"hospital_count":0,"hospital_proximity_km":6.0,"disease_incidence":0.35,"school_coverage":0.40,"green_space_per_capita":10,"pollution_index":45,"access_index":0.5,"humidity":62,"temperature_c":27,"risk_heatwave":0.2,"risk_air_pollution":0.25,"climate_alert":false},"geometry":{"type":"Polygon","coordinates":[[[-9.75,31.60],[-9.70,31.60],[-9.70,31.65],[-9.75,31.65],[-9.75,31.60]]]}}
+      ,{"type":"Feature","properties":{"id":"Z5","name":"Centre","population_density":9000,"hospital_count":3,"hospital_proximity_km":1.2,"disease_incidence":0.24,"school_coverage":0.75,"green_space_per_capita":6,"pollution_index":58,"access_index":0.85,"humidity":57,"temperature_c":30,"risk_heatwave":0.5,"risk_air_pollution":0.4,"climate_alert":true},"geometry":{"type":"Polygon","coordinates":[[[-9.70,31.60],[-9.65,31.60],[-9.65,31.65],[-9.70,31.65],[-9.70,31.60]]]}}
+    ]};
+
+    // Ajout d'infos hôpitaux (localisation, contact, nom) — coordonnées déjà dans geometry
+    const DATA_HEALTH = {"type":"FeatureCollection","features":[
+      {"type":"Feature","properties":{"name":"CHU Central","beds":420,"phone":"+212 5 24 00 00 00","email":"contact@chu-central.ma","address":"Av. Principale, Ville","contact_coords":[31.595,-9.70]},"geometry":{"type":"Point","coordinates":[-9.70,31.595]}},
+      {"type":"Feature","properties":{"name":"Clinique Est","beds":120,"phone":"+212 5 24 11 22 33","email":"info@clinique-est.ma","address":"Bd. Atlas, Quartier Est","contact_coords":[31.605,-9.66]},"geometry":{"type":"Point","coordinates":[-9.66,31.605]}},
+      {"type":"Feature","properties":{"name":"Hôpital Sud","beds":260,"phone":"+212 5 24 44 55 66","email":"accueil@hopital-sud.ma","address":"Route du Sud, KM 3","contact_coords":[31.535,-9.71]},"geometry":{"type":"Point","coordinates":[-9.71,31.535]}}
+    ]};
+
+    const DATA_CLIMATE = {"type":"FeatureCollection","features":[
+      {"type":"Feature","properties":{"type":"Température","value":29.4,"unit":"°C"},"geometry":{"type":"Point","coordinates":[-9.705,31.585]}},
+      {"type":"Feature","properties":{"type":"PM2.5","value":42,"unit":"µg/m³"},"geometry":{"type":"Point","coordinates":[-9.695,31.555]}},
+      {"type":"Feature","properties":{"type":"Humidité","value":57,"unit":"%"},"geometry":{"type":"Point","coordinates":[-9.675,31.615]}}
+    ]};
+
+    /* -------- Helpers -------- */
+    function safeNum(v, fallback=0){ return (typeof v === 'number' && isFinite(v)) ? v : fallback; }
+    function getRange(key) {
+      const vals = DATA_ZONES.features.map(f => safeNum(f.properties[key], null)).filter(v => v !== null);
+      return vals.length ? { min: Math.min(...vals), max: Math.max(...vals) } : { min:0, max:1 };
+    }
+    function norm(val, {min, max}, invert=false) {
+      val = safeNum(val, min);
+      if (max === min) return 0.5;
+      const n = (val - min) / (max - min);
+      const clamped = Math.max(0, Math.min(1, n));
+      return invert ? (1 - clamped) : clamped;
+    }
+
+    /* -------- Map -------- */
+    const map = L.map('map', { zoomControl: true, minZoom: 8, maxZoom: 18 });
+    const basemap = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution:'&copy; OpenStreetMap', maxZoom:19 }).addTo(map);
+    map.setView([31.575, -9.70], 12);
+
+    const R = {
+      pop: getRange('population_density'),
+      dis: getRange('disease_incidence'),
+      hospNear: getRange('hospital_proximity_km'),
+      hospCount: getRange('hospital_count'),
+      school: getRange('school_coverage'),
+      green: getRange('green_space_per_capita'),
+      poll: getRange('pollution_index'),
+      access: getRange('access_index')
+    };
+
+    function scoreZone(p, project){
+      const W = {
+        hospital: {pop:.25, dis:.25, hospNear:.15, hospCount:.10, access:.10, risk_heatwave:.075, risk_air_pollution:.075},
+        school:   {pop:.30, school:.25, access:.20, hospNear:.05, hospCount:.05, risk_heatwave:.075, risk_air_pollution:.075},
+        park:     {pop:.30, green:.30, poll:.20, access:.20}
+      }[project];
+      const s = {
+        pop:   norm(p.population_density, R.pop),
+        dis:   norm(p.disease_incidence, R.dis),
+        hospNear:  norm(p.hospital_proximity_km, R.hospNear),
+        hospCount: norm(p.hospital_count, R.hospCount, true),
+        school:    norm(p.school_coverage, R.school, true),
+        green:     norm(p.green_space_per_capita, R.green, true),
+        poll:      norm(p.pollution_index, R.poll),
+        access:    norm(p.access_index, R.access),
+        risk_heatwave:      1 - (p.risk_heatwave ?? 0),
+        risk_air_pollution: 1 - (p.risk_air_pollution ?? 0)
+      };
+      let total = 0, denom = 0; for (const k in W){ total += (s[k]||0)*W[k]; denom += W[k]; }
+      return { pct: Math.round(100 * (total / denom)) };
+    }
+
+    function forecastNextWeekRisk(p){
+      const heat = p.risk_heatwave ?? 0; const air = p.risk_air_pollution ?? 0; const base = p.disease_incidence ?? 0.25;
+      const cardio = Math.min(1, 0.5*heat + 0.3*air + 0.4*base);
+      const pneumo = Math.min(1, 0.3*heat + 0.6*air + 0.4*base);
+      const urg    = Math.min(1, 0.4*heat + 0.4*air + 0.5*base);
+      return { cardio, pneumo, urg };
+    }
+    function riskBadge(v){ if (v>=.7) return '<span class="badge b-poor">élevé</span>'; if (v>=.45) return '<span class="badge b-warn">modéré</span>'; return '<span class="badge b-good">faible</span>'; }
+
+    function scoreColor(pct){ if (pct>=70) return '#16a34a'; if (pct>=45) return '#f59e0b'; return '#ef4444'; }
+    function zoneStyleByProject(feature){ const project = window._currentProject||'hospital'; const {pct}=scoreZone(feature.properties, project); return { weight:1, color:'rgba(100,116,139,.6)', fillOpacity:.45, fillColor:scoreColor(pct) }; }
+
+    function prettyLabel(projectRaw){ const map={hospital:"Hôpital",school:"École",park:"Parc",clinique:"Clinique",vaccination:"Centre de vaccination",dialyse:"Centre de dialyse",universite:"Université",creche:"Crèche",bibliotheque:"Bibliothèque",sport:"Centre sportif",jardin:"Jardin public","aire-jeux":"Aire de jeux"}; return map[projectRaw]||projectRaw; }
+    function resolveProjectModel(raw){ const alias={clinique:"hospital",vaccination:"hospital",dialyse:"hospital",universite:"school",creche:"school",bibliotheque:"school",sport:"park",jardin:"park","aire-jeux":"park"}; return ["hospital","school","park"].includes(raw)?raw:(alias[raw]||"hospital"); }
+
+    function zonePopup(feature){
+      const p = feature.properties; const project = window._currentProject||'hospital'; const raw = window._rawProject||project; const {pct}=scoreZone(p,project);
+      const tag = pct>=70?'b-good':(pct>=45?'b-warn':'b-poor');
+      const alerts=[]; if(p.risk_heatwave>0.5)alerts.push('⚠️ Vague de chaleur élevée'); if(p.risk_air_pollution>0.5)alerts.push('⚠️ Pollution atmosphérique élevée'); if(p.disease_incidence>0.35)alerts.push('⚠️ Risque accru de maladies');
+      const alertsHTML = alerts.length?`<div style="margin-top:6px;"><strong>Alertes :</strong><ul>${alerts.map(a=>`<li>${a}</li>`).join('')}</ul></div>`:'';
+      const next = forecastNextWeekRisk(p); const nextAlerts=[]; if(next.cardio>=.7)nextAlerts.push('🫀 Pic possible cardio '+riskBadge(next.cardio)); if(next.pneumo>=.7)nextAlerts.push('🌫️ Pic possible pneumo/asthme '+riskBadge(next.pneumo)); if(next.urg>=.7)nextAlerts.push('🚑 Tension possible urgences '+riskBadge(next.urg));
+      const nextHTML = nextAlerts.length?`<div style="margin-top:6px;"><strong>Pré-alertes (semaine prochaine)</strong><ul>${nextAlerts.map(a=>`<li>${a}</li>`).join('')}</ul></div>`:'';
+      const sess = getSession();
+      const mayNotify = sess && sess.role==='medecin' && (next.cardio>=.7 || next.pneumo>=.7 || next.urg>=.7);
+      const notifyBtn = mayNotify?`<div style="margin-top:8px;"><button class="btn" data-alert-zone="${p.id}">Notifier les médecins locaux</button></div>`:'';
+      return `
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <strong>${p.name}</strong>
+            <span class="badge ${tag}">${pct}% correspondance</span>
+          </div>
+          <div class="small" style="margin-top:6px;">
+            <div><strong>Projet</strong> : ${prettyLabel(raw)} (${prettyLabel(project)})</div>
+            <div>Population : ${safeNum(p.population_density).toLocaleString()} hab/km²</div>
+            <div>Incidence maladies : ${(safeNum(p.disease_incidence)*100).toFixed(0)}%</div>
+            <div>Hôpitaux : ${safeNum(p.hospital_count)} (proximité ${safeNum(p.hospital_proximity_km)} km)</div>
+            <div>Couverture scolaire : ${(safeNum(p.school_coverage)*100).toFixed(0)}%</div>
+            <div>Espaces verts/hab : ${safeNum(p.green_space_per_capita)} m²</div>
+            <div>Pollution (index) : ${safeNum(p.pollution_index)}</div>
+            <div>Accessibilité : ${(safeNum(p.access_index)*100).toFixed(0)}%</div>
+            <div>Climat : ${safeNum(p.temperature_c)}°C • Humidité ${safeNum(p.humidity)}%</div>
+            ${alertsHTML}
+            ${nextHTML}
+            ${notifyBtn}
+          </div>
+        </div>`;
+    }
+
+    const zonesLayer = L.geoJSON(DATA_ZONES, { style: zoneStyleByProject, onEachFeature:(f,layer)=>layer.on('click',()=>layer.bindPopup(zonePopup(f),{maxWidth:360}).openPopup()) }).addTo(map);
+
+    const climateLayer = L.geoJSON(DATA_CLIMATE, { pointToLayer:(feat,latlng)=>L.circleMarker(latlng,{radius:8,weight:1,color:'#3b82f6',fillColor:'#3b82f6',fillOpacity:.6}), onEachFeature:(feat,layer)=>layer.bindTooltip(`${feat.properties.type}: ${feat.properties.value} ${feat.properties.unit}`) });
+
+    const hospitalIcon = L.divIcon({className:'', html:'<div style="width:12px;height:12px;border-radius:999px;background:#22c55e;border:2px solid #14532d"></div>', iconSize:[12,12]});
+    const healthLayer = L.geoJSON(DATA_HEALTH, { pointToLayer:(feat,latlng)=>L.marker(latlng,{icon:hospitalIcon}), onEachFeature:(feat,layer)=>{
+      const p = feat.properties;
+      const html = `<strong>${p.name}</strong><div class="small">${p.address}</div><div class="small">📞 ${p.phone}</div><div class="small">✉️ ${p.email}</div>`;
+      layer.bindPopup(html);
+      layer.bindTooltip(`${p.name} — ${p.beds} lits`);
+    }});
+
+    L.control.layers({ 'OpenStreetMap': basemap }, { 'Climat (fictif)': climateLayer, 'Santé / Hôpitaux (fictif)': healthLayer, 'Zones (score)': zonesLayer }, { collapsed:false, position:'topright' }).addTo(map);
+
+    const legend = L.control({ position:'bottomright' });
+    legend.onAdd = function(){ const d=L.DomUtil.create('div','legend'); d.innerHTML = `<div style="font-weight:700;margin-bottom:6px;">Légende</div><div><span class="badge b-good">≥70%</span> Forte correspondance</div><div><span class="badge b-warn">45–69%</span> Moyenne</div><div><span class="badge b-poor">&lt;45%</span> Faible</div>`; return d; };
+    legend.addTo(map);
+
+    /* -------- Formulaire Urbanisme -------- */
+    const urbanForm   = document.getElementById('form-urban');
+    const urbanResult = document.getElementById('urban-result');
+    function updateZoneStyles(){ zonesLayer.setStyle(zoneStyleByProject); }
+    function prettyLabelShort(raw){ return raw==='hospital'?'Hôpital':raw==='school'?'École':'Parc'; }
+
+    urbanForm?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!requireRole('urban')) return;
+      const data = new FormData(urbanForm);
+      const rawProject = data.get('project');
+      const project    = resolveProjectModel(rawProject);
+      const mode       = data.get('mode');
+      window._currentProject = project; window._rawProject = rawProject;
+      updateZoneStyles();
+
+      if (mode === 'map') {
+        goto('map');
+        urbanResult.classList.remove('hidden');
+        urbanResult.innerHTML = '<span class="small">Cliquez une zone sur la carte pour afficher le score, les critères et les pré-alertes.</span>';
+      } else {
+        const ranked = DATA_ZONES.features.map(f=>({ id:f.properties.id, name:f.properties.name, pct:scoreZone(f.properties,project).pct, feature:f })).sort((a,b)=>b.pct-a.pct).slice(0,3);
+        urbanResult.classList.remove('hidden');
+        urbanResult.innerHTML = '<div class="card" style="background:transparent;border:none;"><div class="hd">Zones recommandées pour « '+prettyLabel(rawProject)+' »</div><div class="bd">'+ ranked.map(r=>`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><div><strong>${r.name}</strong></div><div><span class="badge ${r.pct>=70?'b-good':r.pct>=45?'b-warn':'b-poor'}">${r.pct}%</span></div></div>`).join('') +'</div></div>';
+        goto('map');
+        const top = ranked[0]; const lyr = L.geoJSON(top.feature).addTo(map); map.fitBounds(lyr.getBounds(), { padding:[20,20] }); setTimeout(()=>{ const poly=zonesLayer.getLayers().find(l=>l.feature.properties.id===top.id); if(poly) poly.fire('click'); map.removeLayer(lyr); },300);
+      }
+    });
+
+    document.addEventListener('change', (e)=>{ if (e.target?.name==='project'){ window._currentProject = resolveProjectModel(e.target.value); window._rawProject = e.target.value; updateZoneStyles(); } });
+
+    /* -------- Notifications in-site (docteurs) -------- */
+    const toastEl = document.getElementById('toast');
+    function toast(msg){ toastEl.textContent = msg; toastEl.classList.add('show'); setTimeout(()=>toastEl.classList.remove('show'), 2200); }
+
+    const notifications = [];
+    function pushNotification({title,body,zoneId}){
+      notifications.unshift({ id: Date.now()+Math.random(), title, body, zoneId, ts: new Date() });
+      renderNotifications();
+      toast(title);
+    }
+    function renderNotifications(){
+      notifPanel.innerHTML = notifications.map(n=>`<div class="notif-item"><div><strong>${n.title}</strong></div><div class="small" style="opacity:.8;">${n.body}</div><div class="small" style="opacity:.6;">Zone: ${n.zoneId} • ${n.ts.toLocaleString()}</div></div>`).join('') || '<div class="notif-item small">Aucune notification</div>';
+      notifCount.textContent = String(notifications.length);
+      notifCount.classList.toggle('hidden', notifications.length===0);
+    }
+    notifBtn?.addEventListener('click', ()=>{ notifPanel.classList.toggle('active'); });
+    document.addEventListener('click', (e)=>{ if (!notifPanel.contains(e.target) && e.target!==notifBtn){ notifPanel.classList.remove('active'); } });
+
+    // Envoi automatique d'alertes aux médecins quand une zone à risque est cliquée
+    document.addEventListener('click', (e)=>{
+      const btn = e.target.closest('[data-alert-zone]');
+      if(!btn) return;
+      const s=getSession(); if(!s || s.role!=='medecin'){ toast('Connectez-vous en tant que Médecin pour envoyer des alertes'); return; }
+      const zoneId = btn.getAttribute('data-alert-zone');
+      pushNotification({title:'Alerte envoyée aux médecins', body:'Pré-alerte forte détectée sur la zone '+zoneId, zoneId});
+    });
+
+    // Démo: quand un médecin ouvre la vue sanitaire, générer une suggestion si des zones dépassent 70
+    function autoSuggestAlertsForDoctor(){
+      const s = getSession(); if(!s || s.role!=='medecin') return;
+      DATA_ZONES.features.forEach(f=>{ const p=f.properties; const next=forecastNextWeekRisk(p); if (next.cardio>=.7 || next.pneumo>=.7 || next.urg>=.7){ pushNotification({ title:`Pré-alerte ${p.name}`, body:`Cardio:${(next.cardio*100).toFixed(0)}% • Pneumo:${(next.pneumo*100).toFixed(0)}% • Urg:${(next.urg*100).toFixed(0)}%`, zoneId:p.id }); } });
+    }
+
+    /* -------- Animation héro -------- */
+    (function(){
+      const canvas = document.getElementById('city-canvas'); if(!canvas) return; const ctx=canvas.getContext('2d'); let dpr=window.devicePixelRatio||1;
+      function resize(){ const w=canvas.clientWidth,h=canvas.clientHeight; canvas.width=Math.max(1,w*dpr); canvas.height=Math.max(1,h*dpr); ctx.setTransform(dpr,0,0,dpr,0,0);} resize(); window.addEventListener('resize',resize);
+      const SKY_TOP='#bfe6ff', SKY_BOTTOM='#eaf6ff', SUN='#ffd166', BUILDING='rgba(15,23,42,0.20)', ROAD='#334155', ROAD_EDGE='#1f2937', LANE='#f8fafc';
+      const clouds=[{x:0.10,y:0.18,size:120,v:24},{x:0.60,y:0.24,size:160,v:18},{x:0.85,y:0.14,size:100,v:30},{x:0.35,y:0.10,size:140,v:22}];
+      function ellipse(cx,cy,rx,ry){ ctx.beginPath(); ctx.ellipse(cx,cy,rx,ry,0,0,Math.PI*2); ctx.fill(); }
+      function drawSky(w,h,ms){ const g=ctx.createLinearGradient(0,0,0,h); g.addColorStop(0,SKY_TOP); g.addColorStop(1,SKY_BOTTOM); ctx.fillStyle=g; ctx.fillRect(0,0,w,h); const t=ms/1000; const sunX=w*.25+Math.sin(t*.25)*w*.1; const sunY=h*.18+Math.sin(t*.30)*8; const r=Math.min(w,h)*.06; ctx.beginPath(); ctx.arc(sunX,sunY,r,0,Math.PI*2); ctx.fillStyle=SUN; ctx.shadowColor='#ffd16688'; ctx.shadowBlur=24; ctx.fill(); ctx.shadowBlur=0; clouds.forEach(c=>{ const base=(ms/1000)*(c.v*(w/1000)); const x=((c.x*w)-base)%(w+c.size*2)+c.size; const y=c.y*h; ctx.fillStyle='rgba(255,255,255,0.95)'; ellipse(x,y,c.size*.6,c.size*.24); ellipse(x+c.size*.4,y+4,c.size*.45,c.size*.18); ellipse(x-c.size*.45,y+6,c.size*.35,c.size*.16); }); }
+      function drawCity(w,h,ms){ const baseY=h*.58; const off=(ms/1000)*.02*w; ctx.fillStyle=BUILDING; const blocks=[{x:30,y:baseY-90,w:60,h:120},{x:120,y:baseY-120,w:70,h:150},{x:210,y:baseY-140,w:50,h:170},{x:280,y:baseY-100,w:92,h:130},{x:380,y:baseY-130,w:62,h:160},{x:460,y:baseY-105,w:86,h:135},{x:560,y:baseY-125,w:70,h:155},{x:640,y:baseY-95,w:90,h:125},{x:740,y:baseY-120,w:70,h:150}]; blocks.forEach(b=>{ const x=(b.x-(off%(w+200)))%(w+200); ctx.fillRect(x,b.y,b.w,b.h); }); }
+      function drawRoad(w,h,ms){ const topY=h*.68,bottomY=h*1.02; ctx.fillStyle=ROAD_EDGE; ctx.beginPath(); ctx.moveTo(-w*.10,topY); ctx.lineTo(w*1.10,topY); ctx.lineTo(w,bottomY); ctx.lineTo(0,bottomY); ctx.closePath(); ctx.fill(); ctx.fillStyle=ROAD; ctx.beginPath(); ctx.moveTo(w*.05,topY); ctx.lineTo(w*.95,topY); ctx.lineTo(w*.82,bottomY); ctx.lineTo(w*.18,bottomY); ctx.closePath(); ctx.fill(); function edgesAt(t){ const left=(1-t)*(w*.05)+t*(w*.18); const right=(1-t)*(w*.95)+t*(w*.82); const center=(left+right)/2; const width=right-left; return {center,width}; } const dashBaseW=26,dashBaseH=6,speed=220; const offset=((ms/1000)*speed)%(dashBaseW*2); ctx.fillStyle=LANE; for(let y=topY+offset;y<bottomY;y+=dashBaseW*2){ const t=(y-topY)/(bottomY-topY); const {center,width}=edgesAt(t); const scale=.06+t*.12; const dashW=Math.max(10,width*scale); const dashH=dashBaseH; ctx.fillRect(center-dashW/2,y,dashW,dashH); } }
+      function frame(ms){ const w=canvas.clientWidth,h=canvas.clientHeight; ctx.clearRect(0,0,w,h); drawSky(w,h,ms); drawCity(w,h,ms); drawRoad(w,h,ms); requestAnimationFrame(frame);} requestAnimationFrame(frame);
+    })();
+
+    // Actions automatiques selon rôle
+    const healthViewObserver = new MutationObserver(()=>{ if(!views.health.classList.contains('hidden')){ autoSuggestAlertsForDoctor(); } });
+    healthViewObserver.observe(views.health,{attributes:true});
+  </script>
+</body>
+</html>
